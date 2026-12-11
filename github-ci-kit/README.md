@@ -29,6 +29,7 @@ npx playwright install chromium
 npm test
 ```
 
+
 ブラウザを見ながら実行する場合は `npm run test:headed` です。
 
 ## 注意
