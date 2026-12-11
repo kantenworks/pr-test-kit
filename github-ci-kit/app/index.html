@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>施設予約アプリ（教材用サンプル）</title>
+<style>
+  body { font-family: sans-serif; margin: 2em auto; max-width: 640px; padding: 0 1em; }
+  .card { border: 1px solid #ccc; border-radius: 8px; padding: 1em; margin-bottom: 1em; }
+  button { padding: 0.4em 1em; margin-right: 0.5em; cursor: pointer; }
+  input, select { padding: 0.4em; margin: 0.2em 0 0.8em; width: 100%; box-sizing: border-box; }
+  .hidden { display: none; }
+  .error { color: #c00; }
+  nav { margin-bottom: 1em; }
+  .badge { border: 1px solid #888; border-radius: 4px; padding: 0 0.4em; font-size: 0.85em; }
+  #availability { font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>施設予約アプリ（教材用サンプル）</h1>
+
+<!-- ログイン画面 -->
+<div id="login-view" class="card">
+  <h2>ログイン</h2>
+  <label>ユーザーID<input id="login-id" type="text" placeholder="例: yamada"></label>
+  <label>パスワード<input id="login-pass" type="password" placeholder="4文字以上"></label>
+  <label>ロール
+    <select id="login-role">
+      <option value="一般利用者">一般利用者</option>
+      <option value="施設管理者">施設管理者</option>
+    </select>
+  </label>
+  <label>担当施設（施設管理者のみ）
+    <select id="login-facility">
+      <option value="会議室A">会議室A</option>
+      <option value="会議室B">会議室B</option>
+    </select>
+  </label>
+  <p id="login-error" class="error"></p>
+  <button id="login-btn">ログイン</button>
+  <p>※サンプル用：IDは任意、パスワードは4文字以上でログインできます。ロールと担当施設はログイン時に選ぶ簡易方式です。</p>
+</div>
+
+<!-- メイン画面 -->
+<div id="main-view" class="hidden">
+  <nav>
+    <span id="welcome"></span>
+    <button id="logout-btn">ログアウト</button>
+  </nav>
+
+  <div class="card">
+    <h2>施設を予約する</h2>
+    <label>施設
+      <select id="facility">
+        <option value="会議室A">会議室A</option>
+        <option value="会議室B">会議室B</option>
+      </select>
+    </label>
+    <label>日付<input id="date" type="date"></label>
+    <label>開始時刻
+      <select id="time">
+        <option>09:00</option><option>10:00</option><option>11:00</option>
+        <option>13:00</option><option>14:00</option><option>15:00</option>
+        <option>16:00</option><option>17:00</option>
+      </select>
+    </label>
+    <label>人数<input id="people" type="number" min="1" max="10" value="2"></label>
+    <p id="availability"></p>
+    <p id="reserve-error" class="error"></p>
+    <button id="reserve-btn">予約する</button>
+  </div>
+
+  <div class="card">
+    <h2 id="list-title">自分の予約一覧</h2>
+    <ul id="reservation-list"></ul>
+    <p id="empty-msg">予約はまだありません。</p>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

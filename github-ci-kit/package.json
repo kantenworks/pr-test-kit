@@ -1,0 +1,1 @@
+{"description":"PRを作るとPlaywrightテストが自動実行され、結果がPRにコメントされる実験キット（架空の施設予約アプリ）","devDependencies":{"@playwright/test":"^1.49.0"},"name":"qa-ai-pr-test-kit","private":true,"scripts":{"test":"playwright test","test:headed":"playwright test --headed"},"version":"1.0.0"}
