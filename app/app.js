@@ -4,7 +4,7 @@
 // 施設ごとの定員
 const FACILITIES = {
   '会議室A': { capacity: 10 },
-  '会議室B': { capacity: 4 },
+  '会議室B': { capacity: 5 },
 };
 
 // 予約の状態：仮予約 → 確定 → 利用済み／仮予約・確定 → キャンセル済み
