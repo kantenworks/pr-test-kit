@@ -1,0 +1,133 @@
+name: PRテスト
+
+# PRが作られたとき／PRに新しいコミットが積まれたときに実行する
+"on":
+  pull_request:
+    types: [opened, synchronize]
+
+# PRにコメントを書くための権限
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    steps:
+      - name: チェックアウト
+        uses: actions/checkout@v4
+
+      - name: Node.jsセットアップ
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 依存パッケージのインストール
+        run: npm ci
+
+      - name: Chromiumのインストール
+        run: npx playwright install --with-deps chromium
+
+      - name: Playwrightテスト実行
+        id: tests
+        # 失敗しても後続のコメント投稿まで進める（最後のステップで失敗扱いに戻す）
+        continue-on-error: true
+        run: npm test
+
+      - name: 結果をPRにコメント
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- pr-test-report -->';
+            let body;
+            if (!fs.existsSync('results.json')) {
+              body = `${marker}\n## 🧪 Playwrightテスト結果\n\n結果ファイルが生成されませんでした。Actionsのログを確認してください。`;
+            } else {
+              const report = JSON.parse(fs.readFileSync('results.json', 'utf8'));
+              const specs = [];
+              const walk = (suite) => {
+                for (const spec of suite.specs || []) specs.push(spec);
+                for (const child of suite.suites || []) walk(child);
+              };
+              for (const suite of report.suites || []) walk(suite);
+              const passed = specs.filter((s) => s.ok);
+              const failed = specs.filter((s) => !s.ok);
+              const icon = failed.length === 0 ? '✅' : '❌';
+              const lines = [
+                marker,
+                `## ${icon} Playwrightテスト結果`,
+                '',
+                '| 結果 | 件数 |',
+                '|---|---|',
+                `| ✅ パス | ${passed.length} |`,
+                `| ❌ フェイル | ${failed.length} |`,
+                `| 合計 | ${specs.length} |`,
+              ];
+              if (failed.length > 0) {
+                lines.push('', '### 失敗したテスト', '');
+                for (const spec of failed) lines.push(`- ❌ ${spec.title}`);
+                lines.push('', '失敗時のスクリーンショットは、このワークフロー実行のArtifacts（`playwright-evidence`）からダウンロードできます。');
+              }
+              body = lines.join('\n');
+            }
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number,
+            });
+            const existing = comments.find(
+              (c) => c.user.type === 'Bot' && c.body.includes(marker)
+            );
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner, repo, comment_id: existing.id, body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number, body,
+              });
+            }
+
+      # 失敗時のスクリーンショットをPRコメントに直接貼る（gh 2.99+ の --attach）
+      # 添付にはpush権限のある個人トークンが必要で、GITHUB_TOKENでは通らないため、
+      # シークレット GH_ATTACH_TOKEN（classicな個人アクセストークン）が
+      # 登録されている場合のみ実行する。未登録ならこのステップはスキップされ、
+      # スクリーンショットは下のArtifactsからダウンロードする形になる。
+      - name: 失敗スクリーンショットをPRに添付
+        if: always() && steps.tests.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GH_ATTACH_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "GH_ATTACH_TOKEN が未登録のためスキップします"
+            exit 0
+          fi
+          mapfile -t shots < <(find test-results -name '*.png' | head -10)
+          if [ "${#shots[@]}" -eq 0 ]; then
+            echo "スクリーンショットがありません"
+            exit 0
+          fi
+          args=()
+          for shot in "${shots[@]}"; do
+            args+=(--attach "$shot")
+          done
+          gh pr comment "$PR_NUMBER" --body "❌ 失敗時のスクリーンショット" "${args[@]}"
+
+      - name: 失敗時の証跡をアップロード
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-evidence
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: テスト失敗をジョブの失敗として反映
+        if: steps.tests.outcome == 'failure'
+        run: exit 1
